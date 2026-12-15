@@ -1,0 +1,108 @@
+# The whole development environment. Nothing is installed on the host but
+# Docker. With devdoor running (../devdoor, once per machine):
+#
+#   docker compose up -d
+#
+# builds the image, installs the PHP and Node dependencies, generates a key,
+# migrates, and starts the dev processes. Then:
+#
+#   https://js-management.test         the application
+#   https://mail.js-management.test    every mail it sent (Mailpit)
+#
+#   docker compose logs -f app    server, queue, logs, Vite
+#   docker compose exec app …     php artisan, composer, pnpm
+#   docker compose down           stop (the database is kept)
+#
+# The `caddy` labels are devdoor's routes: it terminates TLS and proxies plain
+# HTTP to the container. Hostnames cannot hold the underscore of the
+# repository's name, hence js-management.
+#
+# Every bind mount ends in `z`: SELinux (Fedora) refuses a container an
+# unlabelled host directory; elsewhere it does nothing.
+
+name: js-management
+
+services:
+    # PHP's server, the queue worker, the log tail and Vite, under
+    # `composer run dev` (concurrently).
+    app:
+        build:
+            context: .
+            dockerfile: docker/app/Dockerfile
+            args:
+                WWWUSER: ${WWWUSER:-1000}
+                WWWGROUP: ${WWWGROUP:-1000}
+        image: js-management/dev
+        container_name: js-management-app
+        restart: unless-stopped
+        # So `docker compose stop` is instant: init hands the SIGTERM to every
+        # dev process (TINI_KILL_PROCESS_GROUP). Sent to Composer alone, it
+        # waits on concurrently, which never hears it, until Docker kills all
+        # ten seconds later.
+        init: true
+        working_dir: /var/www/html
+        environment:
+            # `artisan serve` on the container's own address, where the door dials it.
+            SERVER_HOST: 0.0.0.0
+            TINI_KILL_PROCESS_GROUP: '1'
+        volumes:
+            # The checkout, as it is on the host: Composer and pnpm write into
+            # it, and the editor sees everything they produced.
+            - .:/var/www/html:z
+        labels:
+            caddy_0: js-management.test
+            caddy_0.reverse_proxy: '{{upstreams 8000}}'
+            caddy_1: vite.js-management.test
+            caddy_1.reverse_proxy: '{{upstreams 5173}}'
+        networks:
+            - default
+            - proxiable
+        depends_on:
+            mariadb:
+                condition: service_healthy
+
+    mariadb:
+        image: mariadb:11
+        container_name: js-management-mariadb
+        restart: unless-stopped
+        environment:
+            MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:-js_management}
+            MARIADB_DATABASE: ${DB_DATABASE:-js_management}
+            MARIADB_USER: ${DB_USERNAME:-js_management}
+            MARIADB_PASSWORD: ${DB_PASSWORD:-js_management}
+        ports:
+            # For a SQL client on this host alone, as the password is the default.
+            # 3306 is automngr's (devdoor's README lists who holds which).
+            - '127.0.0.1:${DB_HOST_PORT:-3307}:3306'
+        volumes:
+            - mariadb:/var/lib/mysql
+            # Created on first boot only, beside the development database.
+            - ./database/docker/create-test-database.sh:/docker-entrypoint-initdb.d/10-test-database.sh:ro,z
+        healthcheck:
+            # Over TCP, which the image only opens once its first-boot setup is
+            # done, so the app cannot race the first migration.
+            test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+            interval: 2s
+            timeout: 3s
+            retries: 30
+
+    # Every mail the application sends, caught on SMTP port 1025; nothing
+    # leaves the machine.
+    mailpit:
+        image: axllent/mailpit:v1.27.10
+        container_name: js-management-mailpit
+        restart: unless-stopped
+        labels:
+            caddy: mail.js-management.test
+            caddy.reverse_proxy: '{{upstreams 8025}}'
+        networks:
+            - default
+            - proxiable
+
+networks:
+    # devdoor's, by name; `docker compose up -d` there creates it.
+    proxiable:
+        external: true
+
+volumes:
+    mariadb:

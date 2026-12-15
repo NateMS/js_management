@@ -1,0 +1,7 @@
+# For the development image (docker/app/Dockerfile): the app is bind-mounted
+# at run time, never copied in, so the build only needs these.
+*
+!docker/
+!docker/app/
+!docker/app/Dockerfile
+!docker/app/entrypoint.sh

@@ -22,7 +22,11 @@
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="CACHE_STORE" value="array"/>
-        <env name="DB_DATABASE" value="testing"/>
+        <!-- The suite's own database, which compose.yaml creates beside the
+             development one (database/docker/create-test-database.sh):
+             pinned here so a test run can never truncate the data you were
+             looking at. Host and credentials come from .env. -->
+        <env name="DB_DATABASE" value="js_management_testing"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="QUEUE_CONNECTION" value="sync"/>

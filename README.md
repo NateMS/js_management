@@ -4,117 +4,77 @@ J&S Kurs-Management Web-applikation
 
 Dieses Tool erlaubt es, eine einfache Übersicht über anstehende und besuchte J&S Kurse der Leiter deiner Riege zu haben.
 
-## Laravel Development Environment Setup
+Laravel 11 + Jetstream (Livewire) + Tailwind CSS 3 + Vite, on MariaDB.
 
----
+## First run
 
-## Prerequisites
+Only Docker is needed, and [devdoor](https://github.com/NateMS/devdoor) running
+beside this checkout: the one front door every project's dev stack shares
+(`*.test` DNS and the trusted certificate are set up there, once per machine).
 
-Before starting, ensure you have the following installed:
-
-1. **PHP** (>= 8.0):
-   - Check version:
-     ```bash
-     php -v
-     ```
-2. **Composer**:
-   - Check version:
-     ```bash
-     composer -v
-     ```
-3. **SQLite**:
-   - Confirm SQLite is available:
-     ```bash
-     php -m | grep sqlite
-     ```
-   - If missing, install SQLite or enable it in your `php.ini` file.
-
----
-
-## Steps to Set Up
-
-### 1. Clone the Repository
-Clone your Laravel project repository:
 ```bash
-git clone <repository-url>
-cd <repository-folder>
+docker compose up -d        # builds, installs, migrates
+docker compose exec app php artisan db:seed
 ```
 
-### 2. Install Dependencies
-Run the following command to install project dependencies:
+The first start takes a few minutes: the app installs the PHP and Node
+dependencies. `docker compose logs -f app` shows how far it is.
+
+## Addresses
+
+The hostnames have a hyphen where the repository has an underscore.
+
+- https://js-management.test — the application (sign in as `user1@example.com`
+  … `user4@example.com`, password `password`: the seeder's accounts, `USER1_*`
+  … `USER4_*` in `.env`)
+- https://mail.js-management.test — Mailpit, every mail the application sent
+- MariaDB at `127.0.0.1:3307` from the host (`js_management` / `js_management`),
+  `DB_HOST_PORT` in `.env`
+
+## Day to day
+
 ```bash
-composer install
+docker compose up -d / down                  # start, stop (the database is kept)
+docker compose logs -f app                   # server, queue, logs, Vite
+docker compose exec app …                    # artisan, composer, pnpm
+docker compose exec app php artisan test     # the suite, in its own database (js_management_testing)
+docker compose exec app vendor/bin/pint      # format
+docker compose exec app php artisan migrate:fresh --seed
 ```
 
-### 3. Set Up the `.env` File
-Copy the example `.env` file:
-```bash
-cp .env.example .env
-```
+`exec`, not `run`: a `docker compose run` container carries the app's labels,
+and the door would send it requests too.
 
-Update the `.env` file for SQLite:
-```env
-DB_CONNECTION=sqlite
-DB_DATABASE=/absolute/path/to/database.sqlite
-```
+The course mails (end of a course today, start in a week) go out when
+`/notify-courses?key=…` is called with `NOTIFY_KEY`; nothing in this
+repository calls it. Set `NOTIFY_KEY` in `.env` and open
+https://js-management.test/notify-courses?key=… to see them in Mailpit.
 
-> **Note:** Replace `/absolute/path/to/database.sqlite` with the actual path to your SQLite file.
+## How it runs
 
-### 4. Create the SQLite Database File
-Create the SQLite database file:
-```bash
-touch database/database.sqlite
-```
+- **Front door**: devdoor finds the routes in the `caddy` labels in
+  `compose.yaml`. It terminates TLS and forwards plain HTTP, so the app
+  believes its forwarded headers (`TRUSTED_PROXIES` in `.env`,
+  `config/trustedproxy.php`); production leaves it unset.
+- **app** (`docker/app/Dockerfile`): PHP 8.4, Composer, Node 22 and pnpm. Its
+  entrypoint creates `.env`, installs what is missing, generates the key,
+  links the storage and migrates; then `composer run dev` runs `artisan serve`,
+  the queue worker (the queue is `database`), Pail and Vite
+  (https://vite.js-management.test) under concurrently.
+- **mariadb**: MariaDB 11. The test database is created beside the
+  development one on the volume's first boot (`database/docker/`).
+- **mailpit**: catches every mail; nothing leaves the machine.
 
-### 5. Generate Application Key
-Generate the application key:
-```bash
-php artisan key:generate
-```
+## Production
 
-### 6. Run Database Migrations
-Run migrations to set up the database structure:
-```bash
-php artisan migrate
-```
+The application runs on a PHP web host, copied there by
+`.github/workflows/deploy.yml` on every push to `main`:
 
-### 7. Start the Development Server
-Start Laravel’s built-in development server:
-```bash
-php artisan serve
-```
-By default, the application will be available at:
-```
-http://127.0.0.1:8000
-```
+1. Composer installs without the dev packages, and pnpm builds the assets.
+2. rsync copies the checkout to the host over SSH (not `.env`, `.htaccess`,
+   `.git` or `node_modules`), and the storage permissions are set.
+3. A request to the site's `/deploy` with `DEPLOY_KEY` (`DeploymentController`)
+   migrates (and seeds on the first deploy) and caches the configuration,
+   routes and views.
 
-### 8. Start NPM run
-Generate the application key:
-```bash
-npm run dev
-```
----
-
-## Additional Commands
-
-### Clear Cache
-If changes to `.env` are not applied:
-```bash
-php artisan config:clear
-```
-
----
-
-## Common Issues
-
-### 1. Missing Dependencies
-Ensure you have installed all required dependencies using `composer install`.
-
-### 2. Writable SQLite File
-If you encounter permission issues, ensure `database/database.sqlite` is writable:
-```bash
-chmod 664 database/database.sqlite
-```
-
-### 3. Migrations Fail
-Double-check the `DB_DATABASE` path in `.env`. It should point to the SQLite file.
+The host's own `.env` holds production's settings.
