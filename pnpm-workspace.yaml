@@ -1,0 +1,6 @@
+# pnpm fails an install when a dependency carries a build script nobody has
+# ruled on. esbuild's (through Vite) checks that its binary for this platform
+# is in place, as npm always let it. A new dependency that wants a build
+# fails loudly until it is ruled on here.
+allowBuilds:
+  esbuild: true
