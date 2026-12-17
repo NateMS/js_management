@@ -45,17 +45,19 @@ docker compose exec app php artisan migrate:fresh --seed
 `exec`, not `run`: a `docker compose run` container carries the app's labels,
 and the door would send it requests too.
 
-The course mails (end of a course today, start in a week) go out when
-`/notify-courses?key=…` is called with `NOTIFY_KEY`; nothing in this
-repository calls it. Set `NOTIFY_KEY` in `.env` and open
-https://js-management.test/notify-courses?key=… to see them in Mailpit.
+The course mails (end of a course today, start in a week) go out each day at
+16:00 Swiss time from `php artisan courses:notify`
+(`app/Console/Commands/NotifyCourseParticipants.php`, scheduled in
+`routes/console.php`). The dev stack runs no scheduler: run the command
+yourself and see the mails in Mailpit.
 
 ## How it runs
 
 - **Front door**: devdoor finds the routes in the `caddy` labels in
   `compose.yaml`. It terminates TLS and forwards plain HTTP, so the app
   believes its forwarded headers (`TRUSTED_PROXIES` in `.env`,
-  `config/trustedproxy.php`); production leaves it unset.
+  `config/trustedproxy.php`). Production sets it too: its front door
+  forwards the same way.
 - **app** (`docker/app/Dockerfile`): PHP 8.4, Composer, Node 22 and pnpm. Its
   entrypoint creates `.env`, installs what is missing, generates the key,
   links the storage and migrates; then `composer run dev` runs `artisan serve`,
@@ -67,14 +69,26 @@ https://js-management.test/notify-courses?key=… to see them in Mailpit.
 
 ## Production
 
-The application runs on a PHP web host, copied there by
-`.github/workflows/deploy.yml` on every push to `main`:
+https://cobra-coach.tsvrohrdorf.ch runs from an image that
+`docker/production/Dockerfile` builds: Laravel on FrankenPHP, as `www-data`,
+with no capabilities, on a read-only filesystem. It runs on the business's
+sites server beside MariaDB 11.8, behind the sites' front door, which
+terminates TLS. `../infra` builds, deploys and backs it up (its
+`docs/sites.md`; the site is `jsmanagement`):
 
-1. Composer installs without the dev packages, and pnpm builds the assets.
-2. rsync copies the checkout to the host over SSH (not `.env`, `.htaccess`,
-   `.git` or `node_modules`), and the storage permissions are set.
-3. A request to the site's `/deploy` with `DEPLOY_KEY` (`DeploymentController`)
-   migrates (and seeds on the first deploy) and caches the configuration,
-   routes and views.
+```bash
+../infra/bin/site deploy jsmanagement            # HEAD, once it is pushed
+../infra/bin/site deploy jsmanagement <commit>   # or any pushed commit
+../infra/bin/site rollback jsmanagement          # back to the release before
+```
 
-The host's own `.env` holds production's settings.
+`bin/site` builds the committed tree (`git archive`) into
+`ghcr.io/natems/js_management:<commit>`, and the deploy starts it on the
+server. Each start caches the configuration, routes and views, and migrates
+the database (`docker/production/entrypoint.sh`); a release whose sign-in
+page does not answer is replaced by the one before. A second container from
+the same image runs the scheduler (`php artisan schedule:work`), which sends
+the course mails.
+
+Production's settings (`.env`) are infra's: `inventory/group_vars/sites/jsmanagement.yml`
+and its vault. The database is backed up every hour.

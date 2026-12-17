@@ -1,8 +1,7 @@
 FROM composer:2 AS composer
 
 # The development image: PHP, Composer and Node, so a machine needs Docker and
-# nothing else. Production is not built from it: it runs on a web host the
-# deploy workflow copies the application to (.github/workflows/deploy.yml).
+# nothing else. Production has an image of its own, docker/production/Dockerfile.
 FROM php:8.4-cli-bookworm
 
 # The host user's ids, so files written in the container are the host's.
@@ -14,7 +13,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
 
 # What composer.json's packages need beyond the image's own (pdo_mysql,
-# bcmath), intl as the deploy workflow installs it for production, and pcntl
+# bcmath), intl as production's image has it, and pcntl
 # for `artisan pail`. The MariaDB client is for `artisan db`; concurrently
 # finds the processes it stops with `ps` (procps).
 RUN apt-get update && apt-get install -y --no-install-recommends \

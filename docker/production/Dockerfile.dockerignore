@@ -1,0 +1,17 @@
+# The production image's context (Dockerfile beside this one), which BuildKit
+# reads in place of the root .dockerignore: that one is the development
+# image's and keeps nearly everything out. bin/site builds from git archive,
+# which holds no vendor/ or node_modules/ anyway; these keep a build from the
+# working tree as clean.
+.git
+.github
+.env
+node_modules
+vendor
+public/build
+public/hot
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+bootstrap/cache/*.php

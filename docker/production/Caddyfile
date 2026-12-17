@@ -1,0 +1,15 @@
+# FrankenPHP's server in the production image (Dockerfile beside this one):
+# plain HTTP on 8080 for the sites' front door, which terminates TLS, sets
+# the security headers and compresses. No admin endpoint, no certificates,
+# no access log.
+{
+	admin off
+	auto_https off
+	persist_config off
+	frankenphp
+}
+
+:8080 {
+	root * /app/public
+	php_server
+}
