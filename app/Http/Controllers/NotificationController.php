@@ -2,68 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use App\Models\Course;
-use App\Models\User;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
 use DB;
 
+/**
+ * The links in the course-end mail (php artisan courses:notify): the
+ * participant took part, or did not.
+ */
 class NotificationController extends Controller
 {
-    public function notifyCourseParticipants(Request $request)
-    {
-        if ($request->query('key') !== config('app.notifykey')) {
-            abort(403, 'Unauthorized');
-        }
-
-        $today = now()->toDateString();
-
-        $courses = Course::whereDate('date_end', $today)->get();
-
-        $counter = 0;
-        foreach ($courses as $course) {
-            $users = $course->users()->where('status', 'registered')->get();
-
-            foreach ($users as $user) {
-
-                $token = Str::random(32);
-                DB::table('course_user')
-                ->where('user_id', $user->id)
-                ->where('course_id', $course->id)
-                ->update(['confirmation_token' => $token]);
-                try {
-                    Mail::to($user->email)->send(new \App\Mail\CourseEndNotification($course, $token));
-                    $counter++;
-                } catch (\Exception $e) {
-                    \Log::error('Failed to send email to ' . $user->email . ': ' . $e->getMessage());
-                }
-            }
-        }
-
-        $inOneWeek = now()->addWeek()->toDateString();
-
-        $coursesInFuture = Course::whereDate('date_start', $inOneWeek)->get();
-
-        foreach ($coursesInFuture as $course) {
-            $users = $course->users()->where('status', 'registered')->get();
-
-            foreach ($users as $user) {
-                $otherUsers = $users->reject(function ($item) use ($user) {
-                    return $item->id === $user->id;
-                });
-                try {
-                    Mail::to($user->email)->send(new \App\Mail\CourseReminderNotification($course, $otherUsers));
-                    $counter++;
-                } catch (\Exception $e) {
-                    \Log::error('Failed to send email to ' . $user->email . ': ' . $e->getMessage());
-                }
-            }
-        }
-
-        return response()->json(['message' => $counter . ' Notifications sent'], 200);
-    }
-
     public function confirm($token)
     {
         $record = DB::table('course_user')->where('confirmation_token', $token)->first();

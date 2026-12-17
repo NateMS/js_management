@@ -105,10 +105,6 @@ return [
         ),
     ],
 
-    'deploykey' => env('DEPLOY_KEY', ''),
-    'notifykey' => env('NOTIFY_KEY', ''),
-
-
     /*
     |--------------------------------------------------------------------------
     | Maintenance Mode Driver

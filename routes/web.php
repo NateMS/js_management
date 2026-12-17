@@ -4,18 +4,16 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\CourseTypeController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\NotificationController;
-use App\Http\Controllers\DeploymentController;
 use App\Http\Controllers\CourseRegistrationController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsureUserHasTeam;
 use App\Http\Middleware\CheckCourseAccess;
 // use Illuminate\Foundation\Auth\EmailVerificationRequest;
 // use Illuminate\Http\Request;
-  
-Route::get('/notify-courses', [NotificationController::class, 'NotifyCourseParticipants']);
+
+// The links in the course-end mail (php artisan courses:notify).
 Route::get('/confirm-attendance/{token}', [NotificationController::class, 'confirm'])->name('email.confirm');
 Route::get('/cancel-attendance/{token}', [NotificationController::class, 'cancel'])->name('email.cancel');
-Route::post('/deploy', [DeploymentController::class, 'deploy'])->withoutMiddleware([Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
 
 Route::middleware([
     'auth:sanctum',
