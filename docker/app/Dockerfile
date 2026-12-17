@@ -12,19 +12,18 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
 
-# What composer.json's packages need beyond the image's own (pdo_mysql,
-# bcmath), intl as production's image has it, and pcntl
-# for `artisan pail`. The MariaDB client is for `artisan db`; concurrently
-# finds the processes it stops with `ps` (procps).
+# Production's extensions (Postgres, bcmath, intl), and pcntl for `artisan
+# pail`. The Postgres client is for `artisan db`; concurrently finds the
+# processes it stops with `ps` (procps).
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
         curl \
         git \
         gnupg \
         unzip \
-        mariadb-client \
+        postgresql-client \
         procps \
-    && install-php-extensions pdo_mysql bcmath intl pcntl \
+    && install-php-extensions pdo_pgsql bcmath intl pcntl \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 

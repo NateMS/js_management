@@ -1,7 +1,7 @@
-# FrankenPHP's server in the production image (Dockerfile beside this one):
-# plain HTTP on 8080 for the sites' front door, which terminates TLS, sets
-# the security headers and compresses. No admin endpoint, no certificates,
-# no access log.
+# FrankenPHP's server in the production image (Dockerfile beside this one),
+# the same in every Laravel site's image: plain HTTP on 8080 for the sites'
+# front door, which terminates TLS, sets the security headers and caches
+# the build's files. No admin endpoint, no certificates, no access log.
 {
 	admin off
 	auto_https off
@@ -11,5 +11,10 @@
 
 :8080 {
 	root * /app/public
+
+	# Nothing whose name starts with a dot (.htaccess).
+	@hidden path */.*
+	respond @hidden 403
+
 	php_server
 }

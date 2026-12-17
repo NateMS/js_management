@@ -1,9 +1,10 @@
 #!/bin/sh
-# Every start of the production image, in the web container and the
-# scheduler's: Laravel's directories on the storage volume, and its
-# configuration, routes, views and events cached from the settings the
-# container was given. The web container then migrates the database before it
-# serves; the scheduler (depends_on the web container's health) finds it done.
+# Every start of the production image (Dockerfile beside this one), the same
+# in every Laravel site's image: Laravel's directories on the storage
+# volume, and its configuration, routes, views and events cached from the
+# settings the container was given. The web server then migrates the
+# database before it serves; another command the image runs (a scheduler)
+# finds that done.
 set -eu
 
 cd /app

@@ -2,14 +2,19 @@
 # reads in place of the root .dockerignore: that one is the development
 # image's and keeps nearly everything out. bin/site builds from git archive,
 # which holds no vendor/ or node_modules/ anyway; these keep a build from the
-# working tree as clean.
+# working tree as clean. The same in every Laravel site's image.
 .git
 .github
 .env
+.env.example
+.pnpm-store
+compose.yaml
 node_modules
 vendor
+tests
 public/build
 public/hot
+public/storage
 storage/logs/*
 storage/framework/cache/*
 storage/framework/sessions/*

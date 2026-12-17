@@ -4,7 +4,7 @@ J&S Kurs-Management Web-applikation
 
 Dieses Tool erlaubt es, eine einfache Übersicht über anstehende und besuchte J&S Kurse der Leiter deiner Riege zu haben.
 
-Laravel 11 + Jetstream (Livewire) + Tailwind CSS 3 + Vite, on MariaDB.
+Laravel 11 + Jetstream (Livewire) + Tailwind CSS 3 + Vite, on Postgres.
 
 ## First run
 
@@ -28,7 +28,7 @@ The hostnames have a hyphen where the repository has an underscore.
   … `user4@example.com`, password `password`: the seeder's accounts, `USER1_*`
   … `USER4_*` in `.env`)
 - https://mail.js-management.test — Mailpit, every mail the application sent
-- MariaDB at `127.0.0.1:3307` from the host (`js_management` / `js_management`),
+- Postgres at `127.0.0.1:5436` from the host (`js_management` / `js_management`),
   `DB_HOST_PORT` in `.env`
 
 ## Day to day
@@ -63,17 +63,20 @@ yourself and see the mails in Mailpit.
   links the storage and migrates; then `composer run dev` runs `artisan serve`,
   the queue worker (the queue is `database`), Pail and Vite
   (https://vite.js-management.test) under concurrently.
-- **mariadb**: MariaDB 11. The test database is created beside the
-  development one on the volume's first boot (`database/docker/`).
+- **postgres**: Postgres 17, set up as production's (ICU's Swiss German
+  sorting, Swiss time). The test database is created beside the development
+  one on the volume's first boot (`database/docker/`). The cache and the
+  sessions are in the database, as in production.
 - **mailpit**: catches every mail; nothing leaves the machine.
 
 ## Production
 
 https://cobra-coach.tsvrohrdorf.ch runs from an image that
-`docker/production/Dockerfile` builds: Laravel on FrankenPHP, as `www-data`,
-with no capabilities, on a read-only filesystem. It runs on the business's
-sites server beside MariaDB 11.8, behind the sites' front door, which
-terminates TLS. `../infra` builds, deploys and backs it up (its
+`docker/production/Dockerfile` builds: Laravel on FrankenPHP on port 8080,
+as `www-data`, with no capabilities, on a read-only filesystem (the sites'
+image pattern, infra's docs/sites.md). It runs on the business's sites
+server beside Postgres 17, behind the sites' front door, which terminates
+TLS. `../infra` builds, deploys and backs it up (its
 `docs/sites.md`; the site is `jsmanagement`):
 
 ```bash
@@ -85,8 +88,8 @@ terminates TLS. `../infra` builds, deploys and backs it up (its
 `bin/site` builds the committed tree (`git archive`) into
 `ghcr.io/natems/js_management:<commit>`, and the deploy starts it on the
 server. Each start caches the configuration, routes and views, and migrates
-the database (`docker/production/entrypoint.sh`); a release whose sign-in
-page does not answer is replaced by the one before. A second container from
+the database (`docker/production/entrypoint.sh`); a release whose `/up`,
+which asks the database, does not answer is replaced by the one before. A second container from
 the same image runs the scheduler (`php artisan schedule:work`), which sends
 the course mails.
 
